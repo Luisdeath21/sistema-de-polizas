@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Control de pólizas</title>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f5f2e9;
+      color: #26352c;
+    }
+
+    header {
+      background: #245746;
+      color: white;
+      padding: 25px 7%;
+      border-bottom: 5px solid #d5a849;
+    }
+
+    header h1 { margin: 0 0 6px; }
+    header p { margin: 0; color: #e4eee8; }
+
+    main {
+      width: min(1200px, 94%);
+      margin: 28px auto;
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .panel {
+      background: white;
+      padding: 22px;
+      border-radius: 14px;
+      box-shadow: 0 5px 18px #26352c18;
+    }
+
+    h2 { margin-top: 0; color: #245746; }
+
+    label {
+      display: block;
+      margin: 14px 0 6px;
+      font-weight: bold;
+      font-size: 14px;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 11px;
+      border: 1px solid #cbd5cc;
+      border-radius: 7px;
+      font: inherit;
+      background: #fffefa;
+    }
+
+    textarea { min-height: 75px; resize: vertical; }
+
+    button {
+      border: 0;
+      border-radius: 7px;
+      padding: 12px 16px;
+      background: #d5a849;
+      color: #26352c;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:hover { background: #c39432; }
+
+    .guardar { width: 100%; margin-top: 18px; }
+
+    .derecha { min-width: 0; }
+
+    .resumen {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .dato {
+      background: #e4eee8;
+      border-left: 5px solid #245746;
+      padding: 17px;
+      border-radius: 10px;
+    }
+
+    .dato span { color: #52665a; }
+    .dato strong {
+      display: block;
+      font-size: 24px;
+      margin-top: 7px;
+      color: #245746;
+    }
+
+    .tabla-panel { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 700px;
+    }
+
+    th, td {
+      padding: 11px 9px;
+      text-align: left;
+      border-bottom: 1px solid #e6e8e2;
+    }
+
+    th { background: #e4eee8; color: #245746; }
+
+    .eliminar {
+      background: #b94b42;
+      color: white;
+      padding: 8px 10px;
+    }
+
+    .eliminar:hover { background: #963a33; }
+
+    @media (max-width: 800px) {
+      main { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <h1>Control de pólizas contables</h1>
+    <p>Registra y consulta los movimientos de tu negocio</p>
+  </header>
+
+  <main>
+    <section class="panel">
+      <h2>Nueva póliza</h2>
+
+      <form id="formulario">
+        <label for="tipo">Tipo de póliza</label>
+        <select id="tipo" required>
+          <option value="">Selecciona el tipo</option>
+          <option>Ingreso</option>
+          <option>Egreso</option>
+          <option>Diario</option>
+        </select>
+
+        <label for="fecha">Fecha</label>
+        <input type="date" id="fecha" required>
+
+        <label for="concepto">Concepto</label>
+        <textarea id="concepto" placeholder="¿Qué operación se realizó?" required></textarea>
+
+        <label for="cargo">Cuenta de cargo</label>
+        <input id="cargo" placeholder="Ejemplo: Gasto de renta" required>
+
+        <label for="abono">Cuenta de abono</label>
+        <input id="abono" placeholder="Ejemplo: Caja" required>
+
+        <label for="importe">Importe ($)</label>
+        <input type="number" id="importe" min="0.01" step="0.01"
+               placeholder="0.00" required>
+
+        <button class="guardar" type="submit">＋ Guardar póliza</button>
+      </form>
+    </section>
+
+    <section class="derecha">
+      <div class="resumen">
+        <div class="dato">
+          <span>Pólizas registradas</span>
+          <strong id="total">0</strong>
+        </div>
+        <div class="dato">
+          <span>Total de importes</span>
+          <strong id="suma">$0.00</strong>
+        </div>
+      </div>
+
+      <div class="panel tabla-panel">
+        <h2>Movimientos registrados</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Tipo</th>
+              <th>Fecha</th>
+              <th>Concepto</th>
+              <th>Cargo</th>
+              <th>Abono</th>
+              <th>Importe</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="lista"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const formulario = document.getElementById("formulario");
+    const lista = document.getElementById("lista");
+    const clave = "polizasContables";
+    let polizas = JSON.parse(localStorage.getItem(clave)) || [];
+
+    function mostrarPolizas() {
+      lista.replaceChildren();
+      let suma = 0;
+
+      polizas.forEach((p, indice) => {
+        suma += Number(p.importe);
+        const fila = document.createElement("tr");
+
+        [p.tipo, p.fecha, p.concepto, p.cargo, p.abono,
+         "$" + Number(p.importe).toFixed(2)].forEach(texto => {
+          const celda = document.createElement("td");
+          celda.textContent = texto;
+          fila.appendChild(celda);
+        });
+
+        const celdaBoton = document.createElement("td");
+        const boton = document.createElement("button");
+        boton.textContent = "Quitar";
+        boton.className = "eliminar";
+        boton.type = "button";
+        boton.onclick = () => {
+          polizas.splice(indice, 1);
+          guardarYMostrar();
+        };
+        celdaBoton.appendChild(boton);
+        fila.appendChild(celdaBoton);
+        lista.appendChild(fila);
+      });
+
+      document.getElementById("total").textContent = polizas.length;
+      document.getElementById("suma").textContent = "$" + suma.toFixed(2);
+    }
+
+    function guardarYMostrar() {
+      localStorage.setItem(clave, JSON.stringify(polizas));
+      mostrarPolizas();
+    }
+
+    formulario.addEventListener("submit", evento => {
+      evento.preventDefault();
+
+      polizas.push({
+        tipo: document.getElementById("tipo").value,
+        fecha: document.getElementById("fecha").value,
+        concepto: document.getElementById("concepto").value.trim(),
+        cargo: document.getElementById("cargo").value.trim(),
+        abono: document.getElementById("abono").value.trim(),
+        importe: document.getElementById("importe").value
+      });
+
+      guardarYMostrar();
+      formulario.reset();
+    });
+
+    mostrarPolizas();
+  </script>
+</body>
+</html>
